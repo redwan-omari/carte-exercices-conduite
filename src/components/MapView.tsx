@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import L from 'leaflet'
 import { Circle, CircleMarker, MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet'
-import { getCategory } from '../lib/categories'
+import { competenceOf, getCategory } from '../lib/categories'
 import { getBasemap, type BasemapId } from '../lib/basemaps'
 import { DEFAULT_CENTER, DEFAULT_ZOOM, TRAINING_CENTER } from '../lib/geo'
 import DirectionsButton from './DirectionsButton'
@@ -16,9 +16,11 @@ function spotIcon(category: string, selected: boolean): L.DivIcon {
   let icon = iconCache.get(key)
   if (!icon) {
     const c = getCategory(category)
+    // Compétence C1–C4 : contour épais de sa couleur. Sinon : contour blanc comme avant.
+    const comp = competenceOf(c)
     icon = L.divIcon({
       className: 'pin-wrap',
-      html: `<div class="pin${selected ? ' sel' : ''}" style="--c:${c.color}"><span>${c.emoji}</span></div>`,
+      html: `<div class="pin${comp ? ' comp' : ''}${selected ? ' sel' : ''}" style="--c:${c.color}"><span>${c.emoji}</span></div>`,
       iconSize: [38, 46],
       iconAnchor: [19, 44],
     })

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { getCategory } from '../lib/categories'
+import { categoryName, getCategory } from '../lib/categories'
 import { deletePhoto, deleteSpot, uploadPhotos } from '../lib/api'
 import { distanceMeters, formatCoords, formatDistance } from '../lib/geo'
 import DirectionsButton from './DirectionsButton'
@@ -67,7 +67,7 @@ export default function SpotDetails({ spot, userId, isAdmin, canEdit, userPos, o
   }
 
   async function share() {
-    const text = `${spot.title} (${c.label}) — ${formatCoords(spot)}`
+    const text = `${spot.title} (${categoryName(c)}) — ${formatCoords(spot)}`
     const url = `https://www.openstreetmap.org/?mlat=${spot.lat}&mlon=${spot.lng}#map=18/${spot.lat}/${spot.lng}`
     try {
       if (navigator.share) await navigator.share({ title: spot.title, text, url })
@@ -90,7 +90,7 @@ export default function SpotDetails({ spot, userId, isAdmin, canEdit, userPos, o
           <div>
             <h2>{spot.title}</h2>
             <span className="muted small">
-              {c.label}
+              {categoryName(c)}
               {userPos && ` · à ${formatDistance(distanceMeters(userPos, spot))}`}
             </span>
           </div>

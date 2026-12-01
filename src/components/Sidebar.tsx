@@ -1,5 +1,5 @@
-import { useEffect, useMemo } from 'react'
-import { CATEGORIES, getCategory } from '../lib/categories'
+import { useEffect, useMemo, useState } from 'react'
+import { CATEGORIES, GROUPS, categoriesOf, getCategory, type GroupId } from '../lib/categories'
 import type { BasemapId } from '../lib/basemaps'
 import type { Spot } from '../lib/types'
 
@@ -10,6 +10,8 @@ export interface DisplayPrefs {
   showMe: boolean
   basemap: BasemapId
 }
+
+const COMPETENCES = GROUPS.filter((g) => /^C\d$/.test(g.id))
 
 interface Props {
   open: boolean
@@ -49,6 +51,29 @@ export default function Sidebar({ open, onClose, spots, prefs, onChange, view, o
     else hidden.add(id)
     onChange({ ...prefs, hidden })
   }
+  const setMany = (ids: string[], show: boolean) => {
+    const hidden = new Set(prefs.hidden)
+    for (const id of ids) {
+      if (show) hidden.delete(id)
+      else hidden.add(id)
+    }
+    onChange({ ...prefs, hidden })
+  }
+  /** N'affiche que ces exercices (masque tous les autres). */
+  const showOnly = (ids: string[]) => onChange({ ...prefs, hidden: new Set(CATEGORIES.map((c) => c.id).filter((id) => !ids.includes(id))) })
+  // Compétence affichée seule (pour allumer la bonne pastille C1–C4).
+  const onlyGroup = COMPETENCES.find((g) => CATEGORIES.every((c) => prefs.hidden.has(c.id) === (c.group !== g.id)))?.id
+
+  // Groupes repliés par défaut (liste plus courte sur téléphone).
+  const [opened, setOpened] = useState<Set<GroupId>>(new Set())
+  const toggleOpen = (id: GroupId) =>
+    setOpened((s) => {
+      const n = new Set(s)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
+      return n
+    })
+
   const visibleCount = spots.filter((s) => !prefs.hidden.has(getCategory(s.category).id)).length
 
   return (
@@ -78,6 +103,22 @@ export default function Sidebar({ open, onClose, spots, prefs, onChange, view, o
               {visibleCount}/{spots.length}
             </span>
           </div>
+          <div className="comp-chips" role="group" aria-label="Afficher une seule compétence">
+            <button className={prefs.hidden.size === 0 ? 'on' : ''} onClick={() => onChange({ ...prefs, hidden: new Set() })}>
+              Toutes
+            </button>
+            {COMPETENCES.map((g) => (
+              <button
+                key={g.id}
+                className={onlyGroup === g.id ? 'on' : ''}
+                style={{ ['--c' as string]: g.color }}
+                onClick={() => showOnly(categoriesOf(g.id).map((c) => c.id))}
+                title={`Afficher seulement ${g.id} – ${g.label}`}
+              >
+                {g.id}
+              </button>
+            ))}
+          </div>
           <div className="sidebar-all">
             <button className="link" onClick={() => onChange({ ...prefs, hidden: new Set() })} disabled={prefs.hidden.size === 0}>
               Tout afficher
@@ -86,23 +127,66 @@ export default function Sidebar({ open, onClose, spots, prefs, onChange, view, o
               Tout masquer
             </button>
           </div>
-          <ul className="check-list">
-            {CATEGORIES.map((c) => {
-              const n = counts.get(c.id) ?? 0
-              return (
-                <li key={c.id}>
-                  <label className={n === 0 ? 'empty' : ''}>
-                    <input type="checkbox" checked={!prefs.hidden.has(c.id)} onChange={() => toggle(c.id)} />
-                    <span className="dot-emoji" style={{ background: c.color }} aria-hidden>
-                      {c.emoji}
-                    </span>
-                    <span className="check-label">{c.label}</span>
-                    <span className="check-count">{n}</span>
-                  </label>
-                </li>
-              )
-            })}
-          </ul>
+          {GROUPS.map((g) => {
+            // Anciennes catégories : seulement celles encore utilisées par des lieux.
+            const cats = categoriesOf(g.id).filter((c) => g.id !== 'ancien' || (counts.get(c.id) ?? 0) > 0)
+            if (!cats.length) return null
+            const ids = cats.map((c) => c.id)
+            const shown = ids.filter((id) => !prefs.hidden.has(id)).length
+            const total = ids.reduce((n, id) => n + (counts.get(id) ?? 0), 0)
+            const isOpen = opened.has(g.id)
+            const single = g.id === 'autre'
+            return (
+              <div key={g.id} className={`cat-group ${g.id === 'ancien' ? 'old' : ''}`}>
+                {!single && (
+                  <div className="cat-group-head" style={{ ['--c' as string]: g.color }}>
+                    <input
+                      type="checkbox"
+                      checked={shown === ids.length}
+                      ref={(el) => {
+                        if (el) el.indeterminate = shown > 0 && shown < ids.length
+                      }}
+                      onChange={() => setMany(ids, shown < ids.length)}
+                      aria-label={`Afficher ${g.id === 'ancien' ? g.label : g.id}`}
+                    />
+                    <button className="cat-group-toggle" onClick={() => toggleOpen(g.id)} aria-expanded={isOpen}>
+                      {g.id !== 'ancien' && <span className="comp-badge">{g.id}</span>}
+                      <span className="cat-group-label">{g.label}</span>
+                      <span className="check-count">{total}</span>
+                      <span className={`chev ${isOpen ? 'open' : ''}`} aria-hidden>
+                        ›
+                      </span>
+                    </button>
+                  </div>
+                )}
+                {(isOpen || single) && (
+                  <ul className="check-list">
+                    {cats.map((c) => {
+                      const n = counts.get(c.id) ?? 0
+                      return (
+                        <li key={c.id}>
+                          <label className={n === 0 ? 'empty' : ''}>
+                            <input type="checkbox" checked={!prefs.hidden.has(c.id)} onChange={() => toggle(c.id)} />
+                            <span className="dot-emoji" style={{ background: c.color }} aria-hidden>
+                              {c.emoji}
+                            </span>
+                            <span className="check-label">
+                              {c.code && <span className="check-code">{c.code}</span>}
+                              {c.label}
+                            </span>
+                            <span className="check-count">{n}</span>
+                          </label>
+                          <button className="only-btn" onClick={() => showOnly([c.id])} aria-label={`Afficher seulement ${c.label}`}>
+                            seul
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </div>
+            )
+          })}
         </section>
 
         <section>

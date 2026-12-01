@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { CATEGORIES } from '../lib/categories'
+import { GROUPS, categoriesOf } from '../lib/categories'
 import { createSpot, updateSpot, uploadPhotos } from '../lib/api'
 import { formatCoords } from '../lib/geo'
 import { frError } from '../lib/format'
@@ -112,21 +112,37 @@ export default function SpotForm({ mode, spot, userId, draftPos, followGps, gpsP
           <input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={120} placeholder="ex : Parking du stade, rue des Écoles…" />
         </label>
 
-        <fieldset className="cat-grid">
+        <fieldset className="cat-pick">
           <legend>Type d'exercice</legend>
-          {CATEGORIES.map((c) => (
-            <button
-              type="button"
-              key={c.id}
-              className={`cat ${category === c.id ? 'active' : ''}`}
-              style={{ ['--c' as string]: c.color }}
-              onClick={() => setCategory(c.id)}
-              aria-pressed={category === c.id}
-            >
-              <span aria-hidden>{c.emoji}</span>
-              {c.label}
-            </button>
-          ))}
+          {GROUPS.map((g) => {
+            // Ancienne catégorie : proposée seulement si c'est celle du lieu modifié.
+            const cats = categoriesOf(g.id).filter((c) => g.id !== 'ancien' || c.id === spot?.category)
+            if (!cats.length) return null
+            return (
+              <div key={g.id} className="cat-grid" style={{ ['--g' as string]: g.color }}>
+                <div className="cat-grid-head">
+                  {g.id.startsWith('C') && <span className="comp-badge" style={{ ['--c' as string]: g.color }}>{g.id}</span>}
+                  {g.label}
+                </div>
+                {cats.map((c) => (
+                  <button
+                    type="button"
+                    key={c.id}
+                    className={`cat ${category === c.id ? 'active' : ''}`}
+                    style={{ ['--c' as string]: c.color }}
+                    onClick={() => setCategory(c.id)}
+                    aria-pressed={category === c.id}
+                  >
+                    <span aria-hidden>{c.emoji}</span>
+                    <span className="cat-text">
+                      {c.code && <small>{c.code}</small>}
+                      {c.label}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )
+          })}
         </fieldset>
 
         <label>
